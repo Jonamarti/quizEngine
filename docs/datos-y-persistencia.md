@@ -120,7 +120,7 @@ declarar un prefijo.
 | --- | --- | --- |
 | `progreso` | Versión 2, política de selección, firmas de opciones, IDs ordenados, respuestas, modo y fecha límite. | Un examen; se sustituye al guardar y se borra al finalizar o empezar de nuevo. |
 | `historial` | Intentos con fecha, título, preset, filtros, total y aciertos. | Los 50 últimos, más reciente primero; el listado muestra diez. |
-| `aciertos` | Mapa por ID con `{ vistas, fallos, ultima }`. | Sin límite ni caducidad implementados. |
+| `aciertos` | Mapa por ID con `{ vistas, fallos, ultima, omitidas? }`. El contador opcional solo incluye omisiones nuevas. | Hasta 5.000 IDs, se conservan los más recientes. |
 
 El progreso no copia las preguntas, pero firma ID, texto, orden y corrección de
 opciones. Si desaparece un ID o cambia una firma, se descarta completo. Los
@@ -139,3 +139,17 @@ Las excepciones de acceso y JSON inválido se absorben; las escrituras devuelven
 no se sanea. No hay exportación, migración ni sincronización entre dispositivos
 o pestañas. El comportamiento bajo `file://` depende del navegador y sus permisos;
 en esta revisión se verificó únicamente Chromium con almacenamiento disponible.
+
+
+### Omisiones y repaso
+
+Una pregunta sin selección o con selección incompleta (por ejemplo, una de
+las dos respuestas requeridas) no otorga puntos y se registra como omitida,
+no como un nuevo fallo. Cuenta como vista. «Solo falladas» sigue incluyendo
+respuestas completas incorrectas; los acumulados de intentos anteriores se
+conservan sin reclasificar ni reescribir puntuaciones históricas. A partir de
+estos datos antiguos no se pueden reconstruir sus omisiones.
+
+Este cambio no versiona todavía las estadísticas por revisión de pregunta
+ni modifica el formato de progreso en curso. Son pasos separados antes de
+publicar un banco cuya clave o enunciado hayan cambiado.
