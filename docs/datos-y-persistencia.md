@@ -168,3 +168,16 @@ con evidencia y no los usa al filtrar. Al desactivarlo quedan disponibles con
 el comportamiento anterior. Se conservan hasta 5.000 registros por tema,
 incluidas revisiones históricas. No se modifica la puntuación ni el formato
 del progreso en curso. Por defecto sigue desactivado; la demo lo ejercita.
+
+### Avance de un examen con preguntas modificadas
+
+Un intento nuevo guarda la revisión exacta de cada pregunta, además de la
+firma antigua. Si ya hay revisiones, continuar exige que coincidan. En temas
+con `repasoPorRevision` tampoco se reanuda un avance antiguo sin ese dato; en
+temas que no han activado ese modo se mantiene la compatibilidad anterior,
+sin marcar ese avance antiguo como verificado al volver a guardarlo.
+
+Continuar un avance no comprobable no borra el original. Se puede descargar
+una copia JSON local desde el aviso. La descarga es una copia, no una
+recalificación ni la importación de un intento a un banco nuevo. «Empezar
+de nuevo» sigue siendo una elección explícita y sustituye el avance.

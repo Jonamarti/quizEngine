@@ -269,6 +269,51 @@ function comprobar(nombre, ok, extra) {
     }, { total }));
   } finally { await contextoOmision.close(); }
 
+  // ---- avance incompatible: una discrepancia no borra el original ni puntúa.
+  const contextoAvance = await navegador.newContext({ acceptDownloads: true });
+  try {
+    const avance = await contextoAvance.newPage();
+    const empezar = async () => {
+      if (tema.presets) await avance.click('#lista-examenes [data-empezar="0"]');
+      else {
+        await avance.click('#btn-generador');
+        await avance.click('#btn-generar');
+      }
+    };
+    await avance.goto(SITIO);
+    await empezar();
+    await avance.waitForSelector('#vista-examen.activa');
+    const original = await avance.evaluate((pref) => {
+      const key = pref + 'progreso';
+      const p = JSON.parse(localStorage.getItem(key));
+      const primera = p.ids[0];
+      if (!p.revisiones || typeof p.revisiones[primera] !== 'string') throw Error('sin revisión guardada');
+      const revision = JSON.parse(p.revisiones[primera]);
+      revision[1] += ' Enunciado previo del escenario de prueba.';
+      p.revisiones[primera] = JSON.stringify(revision);
+      const anterior = JSON.stringify(p);
+      localStorage.setItem(key, anterior);
+      return anterior;
+    }, tema.prefijo);
+    await avance.reload();
+    await empezar();
+    await avance.waitForSelector('#modal:not(.oculto)');
+    await avance.click('#modal-acciones .btn-primario');
+    await avance.waitForSelector('#modal:not(.oculto)');
+    comprobar('continuar un avance no comprobable conserva los datos y no califica',
+      await avance.evaluate(({ pref, original }) =>
+        localStorage.getItem(pref + 'progreso') === original &&
+        window.QZ.almacen.historial().length === 0 &&
+        !document.querySelector('#vista-examen.activa'), { pref: tema.prefijo, original }));
+    const descargar = avance.waitForEvent('download');
+    await avance.click('#modal-acciones .btn-primario');
+    const descargada = await descargar;
+    const contenido = require('fs').readFileSync(await descargada.path(), 'utf8');
+    comprobar('el usuario puede descargar una copia del avance conservado',
+      descargada.suggestedFilename() === 'avance-quiz.json' &&
+      JSON.stringify(JSON.parse(contenido)) === original);
+  } finally { await contextoAvance.close(); }
+
   // ---- temporizador: usa Date.now, no el número de callbacks recibidos.
   const paginaReloj = await (await navegador.newContext()).newPage();
   await paginaReloj.goto(SITIO);

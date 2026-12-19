@@ -24,9 +24,10 @@
 
   function guardar() {
     if (!estado) return;
-    var firmas = Object.create(null);
+    var firmas = Object.create(null), revisiones = Object.create(null);
     estado.examen.items.forEach(function (i) {
       firmas[i.pregunta.id] = QZ.examen.firmaPregunta(i.pregunta);
+      if (estado.revisionVerificada) revisiones[i.pregunta.id] = QZ.examen.revisionPregunta(i.pregunta);
     });
     var ok = QZ.almacen.guardarProgreso({
       titulo: estado.examen.titulo,
@@ -39,6 +40,7 @@
       presetId: estado.examen.presetId,
       ids: estado.examen.items.map(function (i) { return i.pregunta.id; }),
       firmas: firmas,
+      revisiones: estado.revisionVerificada ? revisiones : undefined,
       respuestas: estado.respuestas,
       modo: estado.modo,
       restante: estado.restante,
@@ -46,6 +48,18 @@
       epoch: Date.now()
     });
     QZ.vistaExamen.avisarGuardado(!ok ? t('errorGuardado') : '');
+  }
+
+  function descargarCopia(guardado) {
+    var blob = new Blob([JSON.stringify(guardado, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'avance-quiz.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
   function opcionesDe(examen) {
@@ -69,6 +83,8 @@
     estado = {
       examen: examen,
       respuestas: (guardado && guardado.respuestas) || {},
+      // Re-saving a legacy attempt cannot supply evidence of its old stem.
+      revisionVerificada: !guardado || guardado.revisiones != null,
       modo: d.valor,
       restante: d.minutos > 0 ? d.minutos * 60 : 0,
       limite: d.minutos > 0 ? Date.now() + d.minutos * 60000 : null,
@@ -214,9 +230,10 @@
             ui.cerrarModal();
             var recuperado = QZ.examen.rehidratar(guardado);
             if (!recuperado) {
-              QZ.almacen.borrarProgreso();
               ui.modal(t('avanceIncompatible'), t('avanceIncompatibleMsg'), [
-                { texto: t('aceptar'), clase: 'btn-primario', onClick: ui.cerrarModal }
+                { texto: t('descargarCopiaAvance'), clase: 'btn-primario',
+                  onClick: function () { descargarCopia(guardado); } },
+                { texto: t('cancelar'), onClick: ui.cerrarModal }
               ]);
               return;
             }
