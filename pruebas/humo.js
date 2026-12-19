@@ -376,9 +376,24 @@ function comprobar(nombre, ok, extra) {
   const pagMovil = await (await navegador.newContext({ viewport: { width: 390, height: 780 } })).newPage();
   await pagMovil.goto(SITIO);
   await pagMovil.waitForSelector('#lista-examenes');
-  const desbordaX = await pagMovil.evaluate(() =>
-    document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
-  comprobar('a 390px no hay desbordamiento horizontal', !desbordaX);
+  const duracionMovil = pagMovil.locator('#lista-examenes .fila-control select').first();
+  if (await duracionMovil.count()) {
+    await duracionMovil.evaluate(select => {
+      // No depende de que el tema de ejemplo traiga una etiqueta larga.
+      select.add(new Option('75 minutos (extensión del 25 %, cuando se autorice para este examen)', 'humo-largo'));
+    });
+    await duracionMovil.selectOption('humo-largo');
+  }
+  for (const width of [320, 390]) {
+    await pagMovil.setViewportSize({ width, height: 780 });
+    const dimensiones = await pagMovil.evaluate(() => ({
+      contenido: document.documentElement.scrollWidth,
+      ventana: document.documentElement.clientWidth
+    }));
+    comprobar('a ' + width + 'px no hay desbordamiento horizontal',
+      dimensiones.contenido <= dimensiones.ventana + 1,
+      dimensiones.contenido + ' / ' + dimensiones.ventana);
+  }
 
   } finally {
     await navegador.close();

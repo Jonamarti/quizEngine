@@ -103,10 +103,11 @@ body {
 
 .rejilla-tarjetas {
   display: grid; gap: 14px;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
 }
 
 .tarjeta {
+  min-width: 0;
   background: var(--superficie); border: 1px solid var(--borde);
   border-radius: var(--radio); padding: 16px; box-shadow: var(--sombra);
 }
@@ -124,8 +125,15 @@ body {
   display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
   margin-top: 10px; font-size: .9rem; color: var(--texto-suave);
 }
+/* Las etiquetas de duración dependen del tema y pueden ser largas.
+   En una tarjeta estrecha, el selector debe saltar de línea y no ensancharla. */
+.fila-control > label:not(.check) {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+  min-width: 0; max-width: 100%;
+}
 .fila-control select {
-  font: inherit; padding: 5px 8px; margin-left: 4px;
+  min-width: 0; max-width: 100%;
+  font: inherit; padding: 5px 8px;
   border: 1px solid var(--borde); border-radius: 7px;
   background: var(--superficie); color: var(--texto);
 }
