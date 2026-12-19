@@ -240,6 +240,31 @@ function comprobar(nombre, ok, extra) {
 
   comprobar('sin errores de JS en todo el recorrido', erroresJs.length === 0, erroresJs.join(' | '));
 
+  // ---- omisiones: terminar vacío conserva los puntos y no crea fallos de repaso.
+  const contextoOmision = await navegador.newContext();
+  try {
+    const omision = await contextoOmision.newPage();
+    await omision.goto(SITIO);
+    if (tema.presets) await omision.click('#lista-examenes [data-empezar="0"]');
+    else {
+      await omision.click('#btn-generador');
+      await omision.click('#btn-generar');
+    }
+    await omision.waitForSelector('#vista-examen.activa');
+    const total = await omision.locator('#contenedor-preguntas .pregunta').count();
+    await omision.click('#btn-finalizar');
+    await omision.waitForSelector('#modal:not(.oculto)');
+    await omision.click('#modal-acciones .btn-primario');
+    await omision.waitForSelector('#vista-resultados.activa');
+    comprobar('las omisiones no se guardan como fallos ni suman puntos', await omision.evaluate(({ total }) => {
+      const almacen = window.QZ.almacen;
+      const stats = Object.values(almacen.aciertos());
+      const ultimo = almacen.historial()[0];
+      return total > 0 && stats.length === total && stats.every(x => x.omitidas === 1 && x.fallos === 0) &&
+        almacen.idsFalladas().length === 0 && ultimo.total === total && ultimo.aciertos === 0;
+    }, { total }));
+  } finally { await contextoOmision.close(); }
+
   // ---- temporizador: usa Date.now, no el número de callbacks recibidos.
   const paginaReloj = await (await navegador.newContext()).newPage();
   await paginaReloj.goto(SITIO);

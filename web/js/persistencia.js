@@ -62,6 +62,11 @@
       if (esObjeto(x) && Number.isInteger(x.vistas) && Number.isInteger(x.fallos) &&
           x.vistas >= 0 && x.fallos >= 0 && x.fallos <= x.vistas && Number.isFinite(x.ultima)) {
         limpio[id] = { vistas: x.vistas, fallos: x.fallos, ultima: x.ultima };
+        // Los fallos antiguos siguen siendo históricos; no se puede saber
+        // cuáles fueron omisiones. Esta cifra solo cuenta las nuevas.
+        if (Number.isInteger(x.omitidas) && x.omitidas >= 0 && x.omitidas <= x.vistas - x.fallos) {
+          limpio[id].omitidas = x.omitidas;
+        }
       }
     });
     return limpio;
@@ -102,7 +107,8 @@
       resultados.forEach(function (r) {
         var e = a[r.pregunta.id] || { vistas: 0, fallos: 0, ultima: 0 };
         e.vistas++;
-        if (!r.correcta) e.fallos++;
+        if (r.respondida === false) e.omitidas = (e.omitidas || 0) + 1;
+        else if (!r.correcta) e.fallos++;
         e.ultima = ahora;
         a[r.pregunta.id] = e;
       });
