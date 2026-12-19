@@ -226,8 +226,7 @@ function comprobar(nombre, ok, extra) {
   const historial = await pag.evaluate((pref) =>
     JSON.parse(localStorage.getItem(pref + 'historial') || '[]'), tema.prefijo);
   comprobar('el intento queda en el historial', historial.length === 1);
-  const aciertos = await pag.evaluate((pref) =>
-    JSON.parse(localStorage.getItem(pref + 'aciertos') || '{}'), tema.prefijo);
+  const aciertos = await pag.evaluate(() => window.QZ.almacen.aciertos());
   comprobar('se anota el acierto por pregunta', Object.keys(aciertos).length === nPreg);
 
   // ---- repasar falladas
@@ -256,6 +255,11 @@ function comprobar(nombre, ok, extra) {
     await omision.waitForSelector('#modal:not(.oculto)');
     await omision.click('#modal-acciones .btn-primario');
     await omision.waitForSelector('#vista-resultados.activa');
+    if (await omision.evaluate(() => window.TEMA.repasoPorRevision === true)) {
+      comprobar('repaso por revisiones usa almacén separado', await omision.evaluate((pref) =>
+        localStorage.getItem(pref + 'aciertos') === null &&
+        JSON.parse(localStorage.getItem(pref + 'aciertos_revision_1') || '[]').length > 0, tema.prefijo));
+    }
     comprobar('las omisiones no se guardan como fallos ni suman puntos', await omision.evaluate(({ total }) => {
       const almacen = window.QZ.almacen;
       const stats = Object.values(almacen.aciertos());

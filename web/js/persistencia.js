@@ -72,6 +72,69 @@
     return limpio;
   }
 
+  // A revision is exact question content, not a release number or an ID.
+  // Explanations and source references do not change a recorded answer.
+  function revisionPregunta(p) {
+    return JSON.stringify([1, p.enunciado, p.seleccionar || 1, p.opciones.map(function (o) {
+      return [o.texto, Boolean(o.correcta)];
+    })]);
+  }
+
+  function porRevision() {
+    return g.TEMA && g.TEMA.repasoPorRevision === true;
+  }
+
+  function claveRevision(id, revision) { return JSON.stringify([id, revision]); }
+
+  function cargarRevisiones() {
+    var mapa = new Map();
+    var registros = leer('aciertos_revision_1', []);
+    if (!Array.isArray(registros)) return mapa;
+    registros.forEach(function (r) {
+      if (!esObjeto(r) || typeof r.id !== 'string' || typeof r.revision !== 'string') return;
+      var datos = aciertosValidos({ registro: r.datos }).registro;
+      if (datos) mapa.set(claveRevision(r.id, r.revision), { id: r.id, revision: r.revision, datos: datos });
+    });
+    return mapa;
+  }
+
+  function aciertosActuales() {
+    if (!porRevision()) return aciertosValidos(leer('aciertos', {}));
+    var datos = Object.create(null);
+    cargarRevisiones().forEach(function (r) {
+      var p = g.QZ.banco && g.QZ.banco.porId(r.id);
+      if (p && revisionPregunta(p) === r.revision) datos[r.id] = r.datos;
+    });
+    return datos;
+  }
+
+  function anotarResultado(datos, r, ahora) {
+    datos.vistas++;
+    if (r.respondida === false) datos.omitidas = (datos.omitidas || 0) + 1;
+    else if (!r.correcta) datos.fallos++;
+    datos.ultima = ahora;
+  }
+
+  function anotarPorRevision(resultados, ahora) {
+    var mapa = cargarRevisiones();
+    resultados.forEach(function (r) {
+      var id = r.pregunta.id;
+      // Use the attempted question object, not whatever currently shares ID.
+      var revision = revisionPregunta(r.pregunta);
+      var k = claveRevision(id, revision);
+      var entrada = mapa.get(k) || { id: id, revision: revision,
+        datos: { vistas: 0, fallos: 0, ultima: 0 } };
+      anotarResultado(entrada.datos, r, ahora);
+      mapa.set(k, entrada);
+    });
+    var filas = Array.from(mapa.values());
+    if (filas.length > MAX_ACIERTOS) {
+      filas.sort(function (a, b) { return b.datos.ultima - a.datos.ultima; });
+      filas = filas.slice(0, MAX_ACIERTOS);
+    }
+    return escribir('aciertos_revision_1', filas);
+  }
+
   function borrar(clave) {
     try { localStorage.removeItem(prefijo() + clave); } catch (e) { /* noop */ }
   }
@@ -97,19 +160,17 @@
     },
     borrarHistorial: function () { borrar('historial'); },
 
-    aciertos: function () { return aciertosValidos(leer('aciertos', {})); },
+    aciertos: aciertosActuales,
 
     // Registra el resultado de cada pregunta de un intento. Es lo que alimenta los
     // filtros "solo falladas" y "solo sin ver" del generador.
     anotarAciertos: function (resultados) {
-      var a = aciertosValidos(leer('aciertos', {}));
       var ahora = Date.now();
+      if (porRevision()) return anotarPorRevision(resultados, ahora);
+      var a = aciertosActuales();
       resultados.forEach(function (r) {
         var e = a[r.pregunta.id] || { vistas: 0, fallos: 0, ultima: 0 };
-        e.vistas++;
-        if (r.respondida === false) e.omitidas = (e.omitidas || 0) + 1;
-        else if (!r.correcta) e.fallos++;
-        e.ultima = ahora;
+        anotarResultado(e, r, ahora);
         a[r.pregunta.id] = e;
       });
       var ids = Object.keys(a);
@@ -121,12 +182,12 @@
     },
 
     idsFalladas: function () {
-      var a = aciertosValidos(leer('aciertos', {}));
+      var a = aciertosActuales();
       return Object.keys(a).filter(function (id) { return a[id].fallos > 0; });
     },
 
     idsVistas: function () {
-      return Object.keys(aciertosValidos(leer('aciertos', {})));
+      return Object.keys(aciertosActuales());
     }
   };
 })(typeof window !== 'undefined' ? window : globalThis);
