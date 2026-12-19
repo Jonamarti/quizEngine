@@ -153,3 +153,18 @@ estos datos antiguos no se pueden reconstruir sus omisiones.
 Este cambio no versiona todavía las estadísticas por revisión de pregunta
 ni modifica el formato de progreso en curso. Son pasos separados antes de
 publicar un banco cuya clave o enunciado hayan cambiado.
+
+### Repaso separado por revisión (opcional)
+
+Un tema puede habilitar `TEMA.repasoPorRevision = true`. El motor entonces
+guarda las observaciones nuevas en `aciertos_revision_1`, separado de
+`aciertos`, y filtra «Solo falladas» y «Solo sin ver» por la revisión actual.
+La revisión exacta incluye enunciado, cantidad de respuestas, textos,
+orden y claves de opciones. No incluye explicaciones ni referencias:
+corregir una explicación no invalida lo que contestó el alumno.
+
+El modo mantiene los datos heredados, pero no puede asociarlos a una revisión
+con evidencia y no los usa al filtrar. Al desactivarlo quedan disponibles con
+el comportamiento anterior. Se conservan hasta 5.000 registros por tema,
+incluidas revisiones históricas. No se modifica la puntuación ni el formato
+del progreso en curso. Por defecto sigue desactivado; la demo lo ejercita.

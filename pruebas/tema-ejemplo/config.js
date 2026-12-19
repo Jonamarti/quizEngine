@@ -17,6 +17,7 @@
     subtitulo: 'Banco mínimo para probar el contrato del motor',
     aviso: 'Contenido de demostración, no afiliado a ninguna entidad real.',
     prefijoAlmacen: 'ejemplo_v1_',
+  repasoPorRevision: true,
     aprobado: 0.6,
 
     duraciones: [

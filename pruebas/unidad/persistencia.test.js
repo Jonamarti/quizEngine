@@ -5,18 +5,18 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-function nuevo(fallar) {
+function nuevo(fallar, repasoPorRevision = false) {
   const datos = new Map();
   const localStorage = {
     getItem: (k) => datos.has(k) ? datos.get(k) : null,
     setItem: (k, v) => { if (fallar) throw new Error('cuota'); datos.set(k, v); },
     removeItem: (k) => datos.delete(k)
   };
-  const ctx = { TEMA: { prefijoAlmacen: 't_' } };
+  const ctx = { TEMA: { prefijoAlmacen: 't_', repasoPorRevision } };
   ctx.window = ctx;
   const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'web', 'js', 'persistencia.js'), 'utf8');
   new Function('window', 'globalThis', 'localStorage', src)(ctx, ctx, localStorage);
-  return { almacen: ctx.QZ.almacen, datos };
+  return { almacen: ctx.QZ.almacen, datos, ctx };
 }
 
 test('descarta JSON válido con forma incorrecta', () => {
@@ -93,4 +93,64 @@ test('descarta el contador opcional corrupto sin perder el dato histórico váli
   const { almacen, datos } = nuevo();
   datos.set('t_aciertos', JSON.stringify({ p1: { vistas: 2, fallos: 1, ultima: 25, omitidas: 2 } }));
   assert.deepEqual(almacen.aciertos().p1, { vistas: 2, fallos: 1, ultima: 25 });
+});
+
+test('el modo por revisión no incorpora ni borra estadísticas históricas sin revisión', () => {
+  const { almacen, datos, ctx } = nuevo(false, true);
+  const p = { id: 'p1', enunciado: 'Una pregunta', opciones: [{ texto: 'Sí', correcta: true }, { texto: 'No' }] };
+  ctx.QZ.banco = { porId: () => p };
+  const antiguo = '{"p1":{"vistas":3,"fallos":2,"ultima":17}}';
+  datos.set('t_aciertos', antiguo);
+  assert.deepEqual(almacen.idsFalladas(), []);
+  assert.deepEqual(almacen.idsVistas(), []);
+  assert.equal(almacen.anotarAciertos([{ pregunta: p, respondida: true, correcta: false }]), true);
+  assert.deepEqual(almacen.idsFalladas(), ['p1']);
+  assert.equal(datos.get('t_aciertos'), antiguo);
+  assert.equal(JSON.parse(datos.get('t_aciertos_revision_1')).length, 1);
+});
+
+test('dos enunciados con el mismo ID conservan su propio repaso', () => {
+  const { almacen, datos, ctx } = nuevo(false, true);
+  const p = { id: 'a', enunciado: '¿Se permite?', opciones: [{ texto: 'Sí', correcta: true }, { texto: 'No' }] };
+  const nueva = { ...p, enunciado: '¿Se prohíbe?' };
+  let activa = p;
+  ctx.QZ.banco = { porId: () => activa };
+  almacen.anotarAciertos([{ pregunta: p, respondida: true, correcta: false }]);
+  activa = nueva;
+  assert.deepEqual(almacen.idsFalladas(), []);
+  assert.deepEqual(almacen.idsVistas(), []);
+  almacen.anotarAciertos([{ pregunta: nueva, respondida: true, correcta: true }]);
+  assert.deepEqual(almacen.idsFalladas(), []);
+  assert.deepEqual(almacen.idsVistas(), ['a']);
+  activa = p;
+  assert.deepEqual(almacen.idsFalladas(), ['a']);
+  assert.equal(JSON.parse(datos.get('t_aciertos_revision_1')).length, 2);
+});
+
+test('retoques editoriales conservan estadísticas, cambio de clave o selección las separa', () => {
+  const { almacen, ctx } = nuevo(false, true);
+  const p = { id: 'a', enunciado: '¿Qué?', seleccionar: 1,
+    opciones: [{ texto: 'A', correcta: true, explicacion: 'antes' }, { texto: 'B', correcta: false }] };
+  let activa = p;
+  ctx.QZ.banco = { porId: () => activa };
+  almacen.anotarAciertos([{ pregunta: p, respondida: false, correcta: false }]);
+  activa = { ...p, fuente: 'nueva', opciones: [{ ...p.opciones[0], explicacion: 'después' }, p.opciones[1]] };
+  assert.equal(almacen.aciertos().a.omitidas, 1);
+  assert.deepEqual(almacen.idsFalladas(), []);
+  activa = { ...p, opciones: [{ ...p.opciones[0], correcta: false }, { ...p.opciones[1], correcta: true }] };
+  assert.deepEqual(almacen.idsVistas(), []);
+  activa = { ...p, seleccionar: 2, opciones: [p.opciones[0], { ...p.opciones[1], correcta: true }] };
+  assert.deepEqual(almacen.idsVistas(), []);
+});
+
+test('la separación es opt-in y un error de cuota no toca los registros antiguos', () => {
+  const { almacen, datos, ctx } = nuevo(true, true);
+  const antiguo = '{"p1":{"vistas":3,"fallos":2,"ultima":17}}';
+  datos.set('t_aciertos', antiguo);
+  const p = { id: 'p1', enunciado: '¿Qué?', opciones: [{ texto: 'A', correcta: true }] };
+  assert.equal(almacen.anotarAciertos([{ pregunta: p, respondida: true, correcta: false }]), false);
+  assert.match(almacen.ultimoError().message, /cuota/);
+  assert.equal(datos.get('t_aciertos'), antiguo);
+  ctx.TEMA.repasoPorRevision = false;
+  assert.deepEqual(almacen.idsFalladas(), ['p1']);
 });
