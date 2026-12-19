@@ -14,8 +14,10 @@ function nuevo(fallar, repasoPorRevision = false) {
   };
   const ctx = { TEMA: { prefijoAlmacen: 't_', repasoPorRevision } };
   ctx.window = ctx;
-  const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'web', 'js', 'persistencia.js'), 'utf8');
-  new Function('window', 'globalThis', 'localStorage', src)(ctx, ctx, localStorage);
+  for (const archivo of ['examen.js', 'persistencia.js']) {
+    const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'web', 'js', archivo), 'utf8');
+    new Function('window', 'globalThis', 'localStorage', src)(ctx, ctx, localStorage);
+  }
   return { almacen: ctx.QZ.almacen, datos, ctx };
 }
 

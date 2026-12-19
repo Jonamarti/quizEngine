@@ -6,7 +6,8 @@ const { entorno } = require('../cargar.js');
 
 function nuevo() {
   const ctx = entorno(['banco', 'examen']);
-  return { examen: ctx.QZ.examen, banco: ctx.QZ.banco };
+  ctx.TEMA.repasoPorRevision = false;
+  return { examen: ctx.QZ.examen, banco: ctx.QZ.banco, tema: ctx.TEMA };
 }
 
 const MULTI = 'ej-geo-009';   // la única pregunta con seleccionar: 2
@@ -206,4 +207,38 @@ test('letra numera las opciones desde la a', () => {
   const { examen } = nuevo();
   assert.equal(examen.letra(0), 'a');
   assert.equal(examen.letra(3), 'd');
+});
+
+test('un avance con revisión completa no reanuda si cambió el enunciado bajo el mismo ID', () => {
+  const { examen, banco } = nuevo();
+  const p = banco.porId(MULTI);
+  const a = { ids: [p.id], semilla: 2, firmas: { [p.id]: examen.firmaPregunta(p) },
+    revisiones: { [p.id]: examen.revisionPregunta(p) } };
+  assert.ok(examen.rehidratar(a));
+  const previo = p.enunciado;
+  p.enunciado += ' Solo si es domingo.';
+  assert.equal(examen.rehidratar(a), null);
+  p.enunciado = previo;
+  assert.ok(examen.rehidratar(a));
+});
+
+test('en un tema estricto un avance antiguo sin revisión no se considera verificable', () => {
+  const { examen, banco, tema } = nuevo();
+  const p = banco.porId(MULTI);
+  const a = { ids: [p.id], semilla: 2, firmas: { [p.id]: examen.firmaPregunta(p) } };
+  assert.ok(examen.rehidratar(a)); // comportamiento compatible sin opt-in
+  tema.repasoPorRevision = true;
+  assert.equal(examen.rehidratar(a), null);
+  a.revisiones = { [p.id]: examen.revisionPregunta(p) };
+  assert.ok(examen.rehidratar(a));
+});
+
+test('la revisión del intento no confunde una aclaración con cambio en la clave', () => {
+  const { examen, banco } = nuevo();
+  const p = banco.porId(MULTI);
+  const a = { ids: [p.id], semilla: 2, revisiones: { [p.id]: examen.revisionPregunta(p) } };
+  p.opciones[0].explicacion = 'Explicación ampliada';
+  assert.ok(examen.rehidratar(a));
+  p.opciones[0].correcta = !p.opciones[0].correcta;
+  assert.equal(examen.rehidratar(a), null);
 });

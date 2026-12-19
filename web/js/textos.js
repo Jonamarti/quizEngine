@@ -42,8 +42,9 @@
     empezarDeNuevo: 'Empezar de nuevo',
     cancelar: 'Cancelar',
     aceptar: 'Aceptar',
+    descargarCopiaAvance: 'Descargar copia del avance',
     avanceIncompatible: 'El avance ya no es compatible',
-    avanceIncompatibleMsg: 'El banco o sus opciones han cambiado. Se ha descartado el avance para evitar corregir respuestas con datos distintos.',
+    avanceIncompatibleMsg: 'No se puede comprobar que las preguntas guardadas coincidan con el banco actual. Tu avance se conserva. Puedes descargar una copia antes de empezar otro examen.',
     errorGuardado: 'No se pudo guardar el avance en este navegador.',
 
     seCorrigeAlFinalizar: 'las respuestas se corrigen al pulsar Finalizar',

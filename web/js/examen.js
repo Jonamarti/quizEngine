@@ -56,6 +56,14 @@
     return Array.isArray(lista) ? lista.slice() : null;
   }
 
+  // A revision is exact question content, not a release number or an ID.
+  // Explanations and source references do not change a recorded answer.
+  function revisionPregunta(p) {
+    return JSON.stringify([1, p.enunciado, p.seleccionar || 1, p.opciones.map(function (o) {
+      return [o.texto, Boolean(o.correcta)];
+    })]);
+  }
+
   function firmaPregunta(p) {
     var s = p.id + '\u0000' + p.opciones.map(function (o) {
       return String(o.texto) + '\u0001' + (o.correcta ? '1' : '0');
@@ -74,6 +82,7 @@
     letra: letra,
     indicesCorrectos: indicesCorrectos,
     firmaPregunta: firmaPregunta,
+    revisionPregunta: revisionPregunta,
 
     // `ids` define un examen cerrado. `barajarPreguntas: false` conserva su orden.
     construir: function (opts) {
@@ -110,9 +119,13 @@
     rehidratar: function (guardado) {
       var items = [];
       var invalido = false;
+      var completa = guardado.revisiones != null;
+      var exigirRevision = g.TEMA && g.TEMA.repasoPorRevision === true;
+      if (exigirRevision && !completa) return null;
       guardado.ids.forEach(function (id) {
         var p = g.QZ.banco.porId(id);
-        if (!p || (guardado.firmas && guardado.firmas[id] !== firmaPregunta(p))) {
+        if (!p || (completa && guardado.revisiones[id] !== revisionPregunta(p)) ||
+            (!completa && guardado.firmas && guardado.firmas[id] !== firmaPregunta(p))) {
           invalido = true;
           return;
         }

@@ -72,14 +72,6 @@
     return limpio;
   }
 
-  // A revision is exact question content, not a release number or an ID.
-  // Explanations and source references do not change a recorded answer.
-  function revisionPregunta(p) {
-    return JSON.stringify([1, p.enunciado, p.seleccionar || 1, p.opciones.map(function (o) {
-      return [o.texto, Boolean(o.correcta)];
-    })]);
-  }
-
   function porRevision() {
     return g.TEMA && g.TEMA.repasoPorRevision === true;
   }
@@ -103,7 +95,7 @@
     var datos = Object.create(null);
     cargarRevisiones().forEach(function (r) {
       var p = g.QZ.banco && g.QZ.banco.porId(r.id);
-      if (p && revisionPregunta(p) === r.revision) datos[r.id] = r.datos;
+      if (p && g.QZ.examen.revisionPregunta(p) === r.revision) datos[r.id] = r.datos;
     });
     return datos;
   }
@@ -120,7 +112,7 @@
     resultados.forEach(function (r) {
       var id = r.pregunta.id;
       // Use the attempted question object, not whatever currently shares ID.
-      var revision = revisionPregunta(r.pregunta);
+      var revision = g.QZ.examen.revisionPregunta(r.pregunta);
       var k = claveRevision(id, revision);
       var entrada = mapa.get(k) || { id: id, revision: revision,
         datos: { vistas: 0, fallos: 0, ultima: 0 } };
